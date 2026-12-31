@@ -127,6 +127,17 @@ fn config_fields() -> Vec<PluginConfigField> {
     .with_section("每日签到")
     .with_order(55);
 
+    let auto_signin_notify = PluginConfigField::boolean(
+        "auto_signin_notify",
+        "推送自动签到汇总",
+        "默认关闭（按时静默签到，不往群里刷屏）；开启后每日自动签到完成会往对应会话发送签到汇总。",
+        false,
+    )
+    .with_visible_when("auto_signin_enabled", true)
+    .with_hint("默认关闭以免群聊刷屏；不影响手动执行签到")
+    .with_section("每日签到")
+    .with_order(60);
+
     vec![
         api_base,
         login_base,
@@ -135,6 +146,7 @@ fn config_fields() -> Vec<PluginConfigField> {
         cooldown,
         auto_signin_enabled,
         auto_signin_hour,
+        auto_signin_notify,
     ]
 }
 

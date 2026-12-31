@@ -170,6 +170,18 @@ impl KuroSigninService {
         (enabled, hour)
     }
 
+    /// 读取实时插件配置中的自动签到汇总推送开关（默认关闭，静默签到避免群聊刷屏）。
+    pub fn auto_signin_notify_enabled(&self) -> bool {
+        let Some(handle) = &self.config else {
+            return false;
+        };
+        handle
+            .snapshot()
+            .get("auto_signin_notify")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+    }
+
     /// 返回当前北京时间小时数（0..=23）。
     pub fn current_shanghai_hour() -> u32 {
         shanghai_hour()
@@ -197,9 +209,15 @@ impl KuroSigninService {
             request.owner_user_id = Some(user_id);
             self.subscriptions.subscribe(request).await?;
             let (_, hour) = self.schedule_config();
-            Ok(format!(
-                "已开启每日自动签到（覆盖名下全部库洛游戏与社区任务），每天北京时间 {hour:02}:00 自动执行并推送到当前会话。"
-            ))
+            if self.auto_signin_notify_enabled() {
+                Ok(format!(
+                    "已开启每日自动签到（覆盖名下全部库洛游戏与社区任务），每天北京时间 {hour:02}:00 自动执行并推送到当前会话。"
+                ))
+            } else {
+                Ok(format!(
+                    "已开启每日自动签到（覆盖名下全部库洛游戏与社区任务），每天北京时间 {hour:02}:00 自动静默执行。"
+                ))
+            }
         } else {
             let target = SubscriptionTarget::from_event(event)?;
             self.subscriptions
@@ -390,12 +408,13 @@ impl KuroSigninService {
             .active_cn_accounts(owner_user_id)
             .await
             .map_err(|e| PluginServiceError::internal(e.to_string()))?;
+        let notify = self.auto_signin_notify_enabled();
         if active_cn.is_empty() {
             let _ = self
                 .subscriptions
                 .pause(sub.id, Some("已无有效国服库洛账号，请重新发送 kuro登录"))
                 .await;
-            if let Some(bot) = bot {
+            if notify && let Some(bot) = bot {
                 let _ = notify_subscription(
                     bot,
                     sub,
@@ -424,7 +443,7 @@ impl KuroSigninService {
                 .subscriptions
                 .pause(sub.id, Some("库洛账号登录已过期，请重新发送 kuro登录"))
                 .await;
-            if let Some(bot) = bot {
+            if notify && let Some(bot) = bot {
                 let _ = notify_subscription(bot, sub, report.format_summary()).await;
             }
             return Ok(SubRunOutcome::Unauthorized);
@@ -446,7 +465,8 @@ impl KuroSigninService {
                 .await;
         }
 
-        if (has_fresh || !report.unauthorized_accounts.is_empty())
+        if notify
+            && (has_fresh || !report.unauthorized_accounts.is_empty())
             && let Some(bot) = bot
             && let Err(err) = notify_subscription(bot, sub, report.format_summary()).await
         {
