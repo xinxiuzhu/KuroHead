@@ -1,0 +1,51 @@
+[package]
+name = "kurohead"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.101.0"
+description = "KuroHead 底层库洛账号托管与共享限流服务插件（支持国服库街区与国际服）"
+license = "GPL-3.0-only"
+publish = false
+
+[package.metadata.nuono]
+kind = "plugin"
+id = "kurohead"
+name = "KuroHead 库洛账号服务"
+description = "库洛国服库街区与国际服底层账号托管、共享限流服务（供鸣潮/战双等子插件通过宿主总线复用）"
+
+[workspace]
+resolver = "3"
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+nuono-plugin = { git = "https://github.com/xinxiuzhu/nuono.git", branch = "main" }
+nuono-plugin-orm = { git = "https://github.com/xinxiuzhu/nuono.git", branch = "main" }
+nuono-host-ext = { git = "https://github.com/xinxiuzhu/nuono.git", branch = "main" }
+anyhow = "1"
+async-trait = "0.1"
+base64 = "0.23"
+chrono = { version = "0.4", features = ["serde"] }
+chrono-tz = "0.10"
+http = "1"
+if-addrs = "0.16"
+md-5 = "0.11"
+reqwest = { version = "0.13", features = ["json", "query"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_urlencoded = "0.7"
+sha2 = "0.11"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+tracing = "0.1"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+nuono-app = { git = "https://github.com/xinxiuzhu/nuono.git", branch = "main" }
+nuono-plugin-test = { git = "https://github.com/xinxiuzhu/nuono.git", branch = "main" }
+nuono-storage = { git = "https://github.com/xinxiuzhu/nuono.git", branch = "main" }
+tempfile = "3"
+
+[profile.dev]
+debug = 0
+incremental = false

@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>登录库洛账号 - Nuono</title>
+  <script src="https://static.geetest.com/v4/gt4.js" defer></script>
+  <style>{{STYLE}}</style>
+</head>
+<body>
+  <div class="page">
+    <div class="mobile-hero" aria-hidden="true"></div>
+    <main class="card">
+      <div class="region-row">
+        <span class="pill"><span class="pill-dot"></span>链接 10 分钟内有效</span>
+        <div class="region-switch" role="tablist" aria-label="选择区服">
+          <button class="region-btn active" id="region-cn" type="button" role="tab" aria-selected="true">国服</button>
+          <button class="region-btn" id="region-os" type="button" role="tab" aria-selected="false">国际服</button>
+        </div>
+      </div>
+
+      <h1 id="page-title">登录库街区</h1>
+      <p id="page-subtitle" class="subtitle">登录后即可使用鸣潮、战双等游戏数据查询功能。</p>
+
+      <div id="cn-tabs" class="tabs" role="tablist">
+        <button class="tab active" id="tab-sms" type="button" role="tab" aria-selected="true">验证码登录</button>
+        <button class="tab" id="tab-token" type="button" role="tab" aria-selected="false">Token 登录</button>
+      </div>
+
+      <div id="os-tabs" class="tabs hidden" role="tablist">
+        <button class="tab active" id="tab-os-pwd" type="button" role="tab" aria-selected="true">邮箱登录</button>
+        <button class="tab" id="tab-os-token" type="button" role="tab" aria-selected="false">凭据导入</button>
+      </div>
+
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+
+      <form id="sms-form" autocomplete="on">
+        <div class="field">
+          <label for="mobile">手机号</label>
+          <input id="mobile" name="mobile" inputmode="numeric" autocomplete="tel" maxlength="11" placeholder="请输入库街区手机号" required>
+        </div>
+        <div class="field">
+          <label for="code">验证码</label>
+          <div class="code-row">
+            <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 位验证码" required>
+            <button id="sms-btn" class="btn-secondary" type="button" disabled>获取验证码</button>
+          </div>
+        </div>
+        <button id="sms-submit" class="btn-primary" type="submit" disabled>登录</button>
+      </form>
+
+      <form id="token-form" class="hidden" autocomplete="off">
+        <div class="field">
+          <label for="token-input">Token（支持直接粘贴 token, did）</label>
+          <textarea id="token-input" name="token" placeholder="粘贴 token，或直接粘贴从其他机器人导出的「token, did」整段内容" required></textarea>
+        </div>
+        <p class="hint">支持纯 token、逗号分隔的 token, did，或整条导出消息直接粘贴。</p>
+        <button id="token-submit" class="btn-primary" type="submit" disabled>登录</button>
+      </form>
+
+      <form id="os-pwd-form" class="hidden" autocomplete="on">
+        <div class="field">
+          <label for="os-email">库洛国际服邮箱</label>
+          <input id="os-email" name="email" type="email" autocomplete="email" placeholder="请输入库洛账号邮箱" required>
+        </div>
+        <div class="field">
+          <label for="os-password">账号密码</label>
+          <input id="os-password" name="password" type="password" autocomplete="current-password" placeholder="请输入账号密码" required>
+        </div>
+        <p class="hint">密码仅直连库洛官方换取登录凭据，不会被保存。若仅通过 Google / Apple 登录过游戏，需先在库洛官网设置密码。</p>
+        <button id="os-pwd-submit" class="btn-primary" type="submit" disabled>登录国际服</button>
+      </form>
+
+      <form id="os-token-form" class="hidden" autocomplete="off">
+        <div class="field">
+          <label for="os-token-input">国际服凭据（auto_token, did）</label>
+          <textarea id="os-token-input" name="token" placeholder="粘贴从其他机器人私聊导出的国际服 auto_token, did 整段内容" required></textarea>
+        </div>
+        <p class="hint">跨机器人迁移时无需再次输入邮箱密码，直接粘贴导出内容即可绑定。</p>
+        <button id="os-token-submit" class="btn-primary" type="submit" disabled>导入并登录</button>
+      </form>
+
+      <footer class="footer">
+        <span>仅用于游戏数据查询</span>
+        <span class="wordmark" aria-label="Nuono">{{WORDMARK}}</span>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    const ticket = '{{TICKET}}';
+    const CN_CAPTCHA_ID = 'ec4aa4174277d822d73f2442a165a2cd';
+    const OS_CAPTCHA_ID = '1f4565ff7acc97b1a2fc97b921743aa4';
+
+    const statusEl = document.querySelector('#status');
+    const pageTitle = document.querySelector('#page-title');
+    const pageSubtitle = document.querySelector('#page-subtitle');
+
+    const regionCn = document.querySelector('#region-cn');
+    const regionOs = document.querySelector('#region-os');
+    const cnTabs = document.querySelector('#cn-tabs');
+    const osTabs = document.querySelector('#os-tabs');
+
+    const tabSms = document.querySelector('#tab-sms');
+    const tabToken = document.querySelector('#tab-token');
+    const tabOsPwd = document.querySelector('#tab-os-pwd');
+    const tabOsToken = document.querySelector('#tab-os-token');
+
+    const smsForm = document.querySelector('#sms-form');
+    const tokenForm = document.querySelector('#token-form');
+    const osPwdForm = document.querySelector('#os-pwd-form');
+    const osTokenForm = document.querySelector('#os-token-form');
+
+    const mobile = document.querySelector('#mobile');
+    const code = document.querySelector('#code');
+    const smsBtn = document.querySelector('#sms-btn');
+    const smsSubmit = document.querySelector('#sms-submit');
+    const tokenInput = document.querySelector('#token-input');
+    const tokenSubmit = document.querySelector('#token-submit');
+
+    const osEmail = document.querySelector('#os-email');
+    const osPassword = document.querySelector('#os-password');
+    const osPwdSubmit = document.querySelector('#os-pwd-submit');
+    const osTokenInput = document.querySelector('#os-token-input');
+    const osTokenSubmit = document.querySelector('#os-token-submit');
+
+    let currentRegion = 'cn';
+    let cnMode = 'sms';
+    let osMode = 'pwd';
+
+    let cnCaptcha = null;
+    let cnCaptchaFailed = false;
+    let osCaptcha = null;
+    let osCaptchaFailed = false;
+
+    let countdown = 0;
+    let smsBusy = false;
+    let tokenBusy = false;
+    let osPwdBusy = false;
+    let osTokenBusy = false;
+
+    const say = (text, ok = false) => {
+      statusEl.textContent = text;
+      statusEl.classList.toggle('ok', ok);
+    };
+
+    const validMobile = () => /^1[3-9]\d{9}$/.test(mobile.value.trim());
+    const validCode = () => /^\d{6}$/.test(code.value.trim());
+    const validEmail = () => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(osEmail.value.trim());
+
+    const refresh = () => {
+      smsBtn.disabled = !validMobile() || countdown > 0 || smsBusy;
+      smsSubmit.disabled = !validMobile() || !validCode() || smsBusy;
+      tokenSubmit.disabled = tokenInput.value.trim().length < 16 || tokenBusy;
+      osPwdSubmit.disabled = !validEmail() || osPassword.value.length === 0 || osPwdBusy;
+      osTokenSubmit.disabled = osTokenInput.value.trim().length < 16 || osTokenBusy;
+    };
+
+    const syncView = () => {
+      const isCn = currentRegion === 'cn';
+      regionCn.classList.toggle('active', isCn);
+      regionOs.classList.toggle('active', !isCn);
+      regionCn.setAttribute('aria-selected', String(isCn));
+      regionOs.setAttribute('aria-selected', String(!isCn));
+
+      cnTabs.classList.toggle('hidden', !isCn);
+      osTabs.classList.toggle('hidden', isCn);
+
+      pageTitle.textContent = isCn ? '登录库街区' : '登录鸣潮国际服';
+      pageSubtitle.textContent = isCn
+        ? '登录后即可使用鸣潮、战双等游戏数据查询功能。'
+        : '登录后自动绑定亚服、美服、欧服、港澳台与东南亚服角色，支持每日体力与账号总览查询。';
+
+      tabSms.classList.toggle('active', cnMode === 'sms');
+      tabToken.classList.toggle('active', cnMode === 'token');
+      tabSms.setAttribute('aria-selected', String(cnMode === 'sms'));
+      tabToken.setAttribute('aria-selected', String(cnMode === 'token'));
+
+      tabOsPwd.classList.toggle('active', osMode === 'pwd');
+      tabOsToken.classList.toggle('active', osMode === 'token');
+      tabOsPwd.setAttribute('aria-selected', String(osMode === 'pwd'));
+      tabOsToken.setAttribute('aria-selected', String(osMode === 'token'));
+
+      smsForm.classList.toggle('hidden', !(isCn && cnMode === 'sms'));
+      tokenForm.classList.toggle('hidden', !(isCn && cnMode === 'token'));
+      osPwdForm.classList.toggle('hidden', !(!isCn && osMode === 'pwd'));
+      osTokenForm.classList.toggle('hidden', !(!isCn && osMode === 'token'));
+      say('');
+      refresh();
+    };
+
+    regionCn.onclick = () => { currentRegion = 'cn'; syncView(); };
+    regionOs.onclick = () => { currentRegion = 'overseas'; syncView(); };
+    tabSms.onclick = () => { cnMode = 'sms'; syncView(); };
+    tabToken.onclick = () => { cnMode = 'token'; syncView(); };
+    tabOsPwd.onclick = () => { osMode = 'pwd'; syncView(); };
+    tabOsToken.onclick = () => { osMode = 'token'; syncView(); };
+
+    [mobile, code, tokenInput, osEmail, osPassword, osTokenInput].forEach((el) => {
+      el.addEventListener('input', refresh);
+    });
+
+    function startCountdown() {
+      countdown = 60;
+      const tick = () => {
+        smsBtn.textContent = countdown > 0 ? `${countdown}s 后重试` : '重新获取';
+        refresh();
+        if (countdown > 0) {
+          countdown -= 1;
+          setTimeout(tick, 1000);
+        }
+      };
+      tick();
+    }
+
+    async function sendSms() {
+      const validate = cnCaptcha && cnCaptcha.getValidate();
+      if (!validate) {
+        say('请先完成人机验证');
+        return;
+      }
+      validate.captcha_id = CN_CAPTCHA_ID;
+      smsBusy = true;
+      smsBtn.textContent = '发送中…';
+      refresh();
+      try {
+        const body = new URLSearchParams({
+          ticket,
+          mobile: mobile.value.trim(),
+          gee_test_data: JSON.stringify(validate),
+        });
+        const resp = await fetch('/i/login/sms', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body,
+        });
+        if (!resp.ok) {
+          throw new Error((await resp.text()) || '验证码发送失败');
+        }
+        say('验证码已发送，请留意短信', true);
+        startCountdown();
+      } catch (err) {
+        smsBtn.textContent = '获取验证码';
+        say(err && err.message ? err.message : '验证码发送失败');
+      } finally {
+        smsBusy = false;
+        refresh();
+      }
+    }
+
+    async function submitOverseasLogin(geetestValidate) {
+      if (!validEmail() || osPassword.value.length === 0 || osPwdBusy) return;
+      osPwdBusy = true;
+      osPwdSubmit.textContent = '登录中…';
+      say('');
+      refresh();
+      try {
+        const payload = {
+          ticket,
+          email: osEmail.value.trim(),
+          password: osPassword.value,
+        };
+        if (geetestValidate) {
+          const nowSec = Math.floor(Date.now() / 1000);
+          let genTime = String(geetestValidate.gen_time || nowSec);
+          const parsedGen = parseInt(genTime, 10);
+          if (Number.isNaN(parsedGen) || parsedGen > nowSec + 300) {
+            genTime = String(nowSec);
+          }
+          payload.gee_test_data = JSON.stringify({
+            lot_number: geetestValidate.lot_number || '',
+            pass_token: geetestValidate.pass_token || '',
+            gen_time: genTime,
+            captcha_output: geetestValidate.captcha_output || '',
+          });
+        }
+        const resp = await fetch('/i/login/overseas', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams(payload),
+        });
+        const contentType = resp.headers.get('content-type') || '';
+        if (resp.ok && contentType.includes('text/html')) {
+          document.open();
+          document.write(await resp.text());
+          document.close();
+          return;
+        }
+        const data = await resp.json().catch(() => null);
+        if (data && data.need_verification) {
+          say('需要完成安全验证，正在拉起验证框…');
+          if (osCaptcha) {
+            osCaptcha.showBox();
+          } else if (osCaptchaFailed) {
+            say('安全验证加载失败，请刷新页面重试');
+          } else {
+            initCaptchas(true);
+          }
+          return;
+        }
+        say((data && data.message) || '登录失败，请检查邮箱和密码');
+      } catch (_) {
+        say('网络连接异常，请稍后重试');
+      } finally {
+        osPwdBusy = false;
+        osPwdSubmit.textContent = '登录国际服';
+        refresh();
+      }
+    }
+
+    function initCaptchas(showOsImmediately = false) {
+      if (typeof initGeetest4 !== 'function') {
+        cnCaptchaFailed = true;
+        osCaptchaFailed = true;
+        return;
+      }
+      if (!cnCaptcha) {
+        initGeetest4(
+          { captchaId: CN_CAPTCHA_ID, product: 'bind' },
+          (instance) => {
+            cnCaptcha = instance;
+            instance.onSuccess(() => sendSms());
+            instance.onError(() => {
+              cnCaptchaFailed = true;
+              say('人机验证加载失败，请刷新页面重试');
+            });
+          }
+        );
+      }
+      if (!osCaptcha) {
+        initGeetest4(
+          { captchaId: OS_CAPTCHA_ID, product: 'bind' },
+          (instance) => {
+            osCaptcha = instance;
+            instance.onSuccess(() => {
+              const validate = instance.getValidate();
+              if (validate) {
+                submitOverseasLogin(validate);
+              }
+            });
+            instance.onError(() => {
+              osCaptchaFailed = true;
+              say('国际服安全验证加载失败，请刷新页面重试');
+            });
+            if (showOsImmediately) {
+              instance.onReady(() => instance.showBox());
+            }
+          }
+        );
+      } else if (showOsImmediately) {
+        osCaptcha.showBox();
+      }
+    }
+
+    window.addEventListener('load', () => initCaptchas(false));
+
+    smsBtn.onclick = () => {
+      if (!validMobile() || countdown > 0 || smsBusy) return;
+      if (cnCaptcha) {
+        say('');
+        cnCaptcha.showBox();
+      } else if (cnCaptchaFailed) {
+        say('人机验证加载失败，请刷新页面重试');
+      } else {
+        say('正在加载人机验证，请稍等片刻再点');
+        initCaptchas(false);
+      }
+    };
+
+    smsForm.onsubmit = async (ev) => {
+      ev.preventDefault();
+      if (!validMobile() || !validCode() || smsBusy) return;
+      smsBusy = true;
+      smsSubmit.textContent = '登录中…';
+      say('');
+      refresh();
+      try {
+        const body = new URLSearchParams({
+          ticket,
+          mobile: mobile.value.trim(),
+          code: code.value.trim(),
+        });
+        const resp = await fetch('/i/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body,
+        });
+        if (!resp.ok) {
+          say((await resp.text()) || '登录失败，请检查验证码');
+          return;
+        }
+        document.open();
+        document.write(await resp.text());
+        document.close();
+      } catch (_) {
+        say('网络连接异常，请稍后重试');
+      } finally {
+        smsBusy = false;
+        smsSubmit.textContent = '登录';
+        refresh();
+      }
+    };
+
+    tokenForm.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const raw = tokenInput.value.trim();
+      if (raw.length < 16 || tokenBusy) return;
+      tokenBusy = true;
+      tokenSubmit.textContent = '验证中…';
+      say('');
+      refresh();
+      try {
+        const body = new URLSearchParams({ ticket, token: raw });
+        const resp = await fetch('/i/login/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body,
+        });
+        if (!resp.ok) {
+          say((await resp.text()) || '导入失败，请检查 Token 是否有效');
+          return;
+        }
+        document.open();
+        document.write(await resp.text());
+        document.close();
+      } catch (_) {
+        say('网络连接异常，请稍后重试');
+      } finally {
+        tokenBusy = false;
+        tokenSubmit.textContent = '登录';
+        refresh();
+      }
+    };
+
+    osPwdForm.onsubmit = (ev) => {
+      ev.preventDefault();
+      submitOverseasLogin(null);
+    };
+
+    osTokenForm.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const raw = osTokenInput.value.trim();
+      if (raw.length < 16 || osTokenBusy) return;
+      osTokenBusy = true;
+      osTokenSubmit.textContent = '验证中…';
+      say('');
+      refresh();
+      try {
+        const body = new URLSearchParams({ ticket, token: raw });
+        const resp = await fetch('/i/login/overseas/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body,
+        });
+        if (!resp.ok) {
+          say((await resp.text()) || '导入失败，请检查国际服凭据是否有效');
+          return;
+        }
+        document.open();
+        document.write(await resp.text());
+        document.close();
+      } catch (_) {
+        say('网络连接异常，请稍后重试');
+      } finally {
+        osTokenBusy = false;
+        osTokenSubmit.textContent = '导入并登录';
+        refresh();
+      }
+    };
+
+    syncView();
+  </script>
+</body>
+</html>

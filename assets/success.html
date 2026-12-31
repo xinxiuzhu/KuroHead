@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>登录成功 - Nuono</title>
+  <style>{{STYLE}}</style>
+</head>
+<body>
+  <div class="page">
+    <div class="mobile-hero" aria-hidden="true"></div>
+    <main class="card">
+      <div class="badge-icon badge-ok" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+      </div>
+      <h1>登录成功</h1>
+      <p class="subtitle">账号已绑定，回到聊天即可使用。</p>
+
+      <div class="stats">
+        <div class="stat stat-full">
+          <span class="stat-label">{{ACCOUNT_LABEL}}</span>
+          <span class="mono" style="font-size:14px;font-weight:700">{{KURO_USER_ID}}</span>
+        </div>
+        <div class="stat">
+          <div class="stat-label">鸣潮账号</div>
+          <div class="stat-value">{{WW_COUNT}} <span>个</span></div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">{{SECONDARY_LABEL}}</div>
+          <div class="stat-value">{{SECONDARY_VALUE}}</div>
+        </div>
+      </div>
+
+      <div class="cmds">
+        <div class="cmds-title">回到聊天可直接发送</div>
+        <div class="cmd-list">{{CMD_CHIPS}}</div>
+      </div>
+
+      <footer class="footer">
+        <span>可以关闭当前页面了</span>
+        <span class="wordmark" aria-label="Nuono">{{WORDMARK}}</span>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>
