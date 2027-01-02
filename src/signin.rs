@@ -211,11 +211,11 @@ impl KuroSigninService {
             let (_, hour) = self.schedule_config();
             if self.auto_signin_notify_enabled() {
                 Ok(format!(
-                    "已开启每日自动签到（覆盖名下全部库洛游戏与社区任务），每天北京时间 {hour:02}:00 自动执行并推送到当前会话。"
+                    "已开启每日自动签到，每天 {hour:02}:00 自动执行并推送到当前会话。"
                 ))
             } else {
                 Ok(format!(
-                    "已开启每日自动签到（覆盖名下全部库洛游戏与社区任务），每天北京时间 {hour:02}:00 自动静默执行。"
+                    "已开启每日自动签到，每天 {hour:02}:00 自动静默执行。"
                 ))
             }
         } else {

@@ -106,7 +106,7 @@ fn config_fields() -> Vec<PluginConfigField> {
     let auto_signin_enabled = PluginConfigField::boolean(
         "auto_signin_enabled",
         "每日自动签到",
-        "开启后按设定北京时间整点自动执行名下全部库洛游戏签到与社区任务；关闭不影响手动执行 kuro签到。",
+        "开启后按设定整点自动执行名下全部库洛游戏签到与社区任务；关闭不影响手动执行 kuro签到。",
         true,
     )
     .with_hint("关闭后暂停定时调度，不影响手动执行 kuro签到")
@@ -115,8 +115,8 @@ fn config_fields() -> Vec<PluginConfigField> {
 
     let auto_signin_hour = PluginConfigField::number(
         "auto_signin_hour",
-        "每日签到时间（北京时间）",
-        "每天触发库洛全员自动签到的北京时间整点（0-23）。",
+        "每日签到时间",
+        "每天触发库洛全员自动签到的整点（0-23）。",
         8,
     )
     .with_min(0)
@@ -189,7 +189,7 @@ impl Plugin for KuroheadPlugin {
                 "库洛每日自动签到",
                 "每日定时执行名下全部库洛游戏签到与社区每日任务并推送结果",
             )
-            .schedule_hint("按插件配置的北京时间整点每日自动执行"),
+            .schedule_hint("按插件配置的整点每日自动执行"),
         )
         .host_extensions(|ext| {
             ext.plugin_role(PluginRole::Service)
