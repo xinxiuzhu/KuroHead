@@ -125,7 +125,7 @@ impl OverseasTransport for MockOverseasTransport {
                     "codes": 0,
                     "sdkuserid": "88990011",
                     "code": "auth_code_initial",
-                    "auto_token": "auto_tok_v1",
+                    "autoToken": "auto_tok_v1",
                     "email": "rover@example.com"
                 }))
             }
@@ -140,7 +140,7 @@ impl OverseasTransport for MockOverseasTransport {
                     "codes": 0,
                     "sdkuserid": "88990011",
                     "code": "auth_code_refreshed",
-                    "auto_token": "auto_tok_v2",
+                    "autoToken": "auto_tok_v2",
                     "email": "rover@example.com"
                 }))
             }

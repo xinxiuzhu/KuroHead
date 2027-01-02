@@ -337,13 +337,18 @@ pub async fn get_game_token(
     }
     let access_token = rsp
         .get("access_token")
+        .or_else(|| rsp.get("accessToken"))
         .and_then(Value::as_str)
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .ok_or_else(|| PluginServiceError::upstream("国际服令牌响应缺少 access_token", None))?
+        .ok_or_else(|| {
+            log_missing_sdk_field("/sdkcom/v2/auth/getToken.lg", "access_token", &rsp);
+            PluginServiceError::upstream("国际服令牌响应缺少 access_token", None)
+        })?
         .to_owned();
     let expires_in = rsp
         .get("expires_in")
+        .or_else(|| rsp.get("expiresIn"))
         .and_then(Value::as_i64)
         .unwrap_or_default();
     Ok(OverseasGameToken {
@@ -388,11 +393,15 @@ pub async fn generate_oauth_code(
         ));
     }
     rsp.get("oauthCode")
+        .or_else(|| rsp.get("oauth_code"))
         .and_then(Value::as_str)
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(str::to_owned)
-        .ok_or_else(|| PluginServiceError::upstream("国际服 OAuth 响应缺少 oauthCode", None))
+        .ok_or_else(|| {
+            log_missing_sdk_field("/sdkcom/v2/user/oauth/code/generate.lg", "oauthCode", &rsp);
+            PluginServiceError::upstream("国际服 OAuth 响应缺少 oauthCode", None)
+        })
 }
 
 /// 拉取国际服账号在各大区下的全部鸣潮角色。
@@ -559,22 +568,34 @@ pub async fn query_role(
 
 fn parse_game_login(rsp: &Value) -> PluginServiceResult<OverseasGameLogin> {
     let sdk_user_id = json_string_or_int(rsp, "sdkuserid")
+        .or_else(|| json_string_or_int(rsp, "sdkUserId"))
         .or_else(|| json_string_or_int(rsp, "cuid"))
         .or_else(|| json_string_or_int(rsp, "id"))
-        .ok_or_else(|| PluginServiceError::upstream("国际服登录响应缺少账号标识", None))?;
+        .ok_or_else(|| {
+            log_missing_sdk_field("/sdkcom/v2/login", "sdkuserid", rsp);
+            PluginServiceError::upstream("国际服登录响应缺少账号标识", None)
+        })?;
     let code = rsp
         .get("code")
         .and_then(Value::as_str)
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .ok_or_else(|| PluginServiceError::upstream("国际服登录响应缺少授权码", None))?
+        .ok_or_else(|| {
+            log_missing_sdk_field("/sdkcom/v2/login", "code", rsp);
+            PluginServiceError::upstream("国际服登录响应缺少授权码", None)
+        })?
         .to_owned();
+    // 库洛国际服 SDK 线上响应字段为驼峰 `autoToken`，同时兼容旧测试桩中的蛇形 `auto_token`。
     let auto_token = rsp
-        .get("auto_token")
+        .get("autoToken")
+        .or_else(|| rsp.get("auto_token"))
         .and_then(Value::as_str)
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .ok_or_else(|| PluginServiceError::upstream("国际服登录响应缺少 auto_token", None))?
+        .ok_or_else(|| {
+            log_missing_sdk_field("/sdkcom/v2/login", "autoToken", rsp);
+            PluginServiceError::upstream("国际服登录响应缺少 auto_token", None)
+        })?
         .to_owned();
     let display_name = rsp
         .get("email")
@@ -590,6 +611,15 @@ fn parse_game_login(rsp: &Value) -> PluginServiceResult<OverseasGameLogin> {
         auto_token,
         display_name,
     })
+}
+
+/// 仅记录缺失字段时上游响应的顶层键名（绝不记录字段值），便于快速定位接口变更。
+fn log_missing_sdk_field(endpoint: &str, expected: &str, rsp: &Value) {
+    let keys: Vec<&str> = rsp
+        .as_object()
+        .map(|map| map.keys().map(String::as_str).collect())
+        .unwrap_or_default();
+    tracing::warn!(endpoint, expected, ?keys, "国际服 SDK 响应缺少预期字段");
 }
 
 fn parse_role_info(
@@ -788,6 +818,22 @@ mod tests {
     fn email_masking_hides_local_part() {
         assert_eq!(mask_email_or_name("rover@example.com"), "ro***@example.com");
         assert_eq!(mask_email_or_name("a@b.co"), "a***@b.co");
+    }
+
+    #[test]
+    fn parse_game_login_accepts_camel_case_auto_token() {
+        let rsp = json!({
+            "codes": 0,
+            "sdkuserid": "88990011",
+            "code": "auth_code_1",
+            "autoToken": "camel_auto_token",
+            "email": "rover@example.com"
+        });
+        let login = parse_game_login(&rsp).expect("驼峰 autoToken 应正常解析");
+        assert_eq!(login.sdk_user_id, "88990011");
+        assert_eq!(login.code, "auth_code_1");
+        assert_eq!(login.auto_token, "camel_auto_token");
+        assert_eq!(login.display_name.as_deref(), Some("ro***@example.com"));
     }
 
     #[test]
